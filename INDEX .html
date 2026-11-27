@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SPACE MISSION – PETUALANGAN LUAR ANGKASA</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Nunito -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- MediaPipe Hands & Camera Utils via jsDelivr CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+            touch-action: none;
+        }
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #060314;
+            color: #ffffff;
+            overflow: hidden;
+        }
+        .font-fredoka {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .cosmic-panel {
+            background: linear-gradient(155deg, rgba(26, 14, 62, 0.92), rgba(10, 6, 28, 0.96));
+            backdrop-filter: blur(16px);
+            border: 2.5px solid rgba(34, 211, 238, 0.55);
+            box-shadow: 0 0 36px rgba(217, 70, 239, 0.28), inset 0 0 24px rgba(34, 211, 238, 0.14);
+        }
+        .btn-cosmic {
+            background: linear-gradient(135deg, #06b6d4 0%, #6366f1 50%, #d946ef 100%);
+            box-shadow: 0 6px 24px rgba(217, 70, 239, 0.5), inset 0 2px 3px rgba(255, 255, 255, 0.55);
+            transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+        }
+        .btn-cosmic:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 10px 30px rgba(34, 211, 238, 0.8), inset 0 2px 4px rgba(255, 255, 255, 0.7);
+        }
+        .btn-cosmic:active {
+            transform: scale(0.97);
+        }
+        .glow-cyan {
+            text-shadow: 0 0 14px rgba(34, 211, 238, 0.9), 0 0 30px rgba(217, 70, 239, 0.6);
+        }
+        .glow-gold {
+            text-shadow: 0 0 14px rgba(250, 204, 21, 0.95), 0 0 28px rgba(245, 158, 11, 0.65);
+        }
+        @keyframes shakeScreen {
+            0%, 100% { transform: translate(0, 0); }
+            15% { transform: translate(-9px, 5px); }
+            30% { transform: translate(9px, -5px); }
+            45% { transform: translate(-7px, -4px); }
+            60% { transform: translate(7px, 4px); }
+            75% { transform: translate(-4px, 2px); }
+        }
+        .shake-now {
+            animation: shakeScreen 0.45s ease-in-out;
+        }
+        @keyframes hoverFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-hover {
+            animation: hoverFloat 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-between bg-[#060314]">
+
+    <!-- Hidden Video Element for MediaPipe Hands -->
+    <video id="webcam-input" class="hidden" playsinline></video>
+
+    <!-- TOP NAVBAR (Always visible in Mission Map & Gameplay) -->
+    <header id="top-navbar" class="w-full bg-[#100828]/95 backdrop-blur-md border-b-2 border-cyan-400/45 px-3 sm:px-6 py-2 flex flex-wrap justify-between items-center gap-2 z-30 shadow-[0_4px_25px_rgba(217,70,239,0.25)] hidden">
+        <!-- Left: Student Name Badge + Camera & Audio Toggles -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="bg-indigo-950/90 px-3 py-1.5 rounded-2xl border-2 border-cyan-400/55 flex items-center gap-2.5 shadow-inner">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-fuchsia-600 flex items-center justify-center shadow">
+                    <i class="fa-solid fa-user-astronaut text-white text-base sm:text-lg"></i>
+                </div>
+                <div>
+                    <div class="text-[9px] text-cyan-300 font-extrabold uppercase tracking-widest leading-none">Astronot</div>
+                    <div id="nav-student-name" class="font-fredoka text-sm sm:text-base font-bold text-white leading-tight mt-0.5">Kadet</div>
+                </div>
+            </div>
+
+            <!-- Webcam Gesture Activation Button -->
+            <button id="btn-cam-toggle" onclick="toggleWebcam()" class="bg-purple-950/90 hover:bg-purple-900 border-2 border-fuchsia-400/55 px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-2 text-xs sm:text-sm font-extrabold transition shadow-lg">
+                <span id="cam-status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                <i class="fa-solid fa-hand-sparkles text-cyan-300"></i>
+                <span id="cam-status-label" class="text-white">Aktifkan Kamera</span>
+            </button>
+
+            <!-- Audio Mute/Unmute Toggle -->
+            <button id="btn-audio-toggle" onclick="toggleAudio()" class="bg-indigo-950/90 hover:bg-indigo-900 border-2 border-cyan-400/45 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-cyan-300 transition shadow-lg" title="Suara Efek">
+                <i id="audio-status-icon" class="fa-solid fa-volume-high text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Right: Mission Indicator, Hearts (Lives), and Live Score -->
+        <div class="flex items-center gap-2 sm:gap-3.5">
+            <div class="bg-purple-950/90 border-2 border-fuchsia-400/50 px-3 py-1 rounded-2xl text-center">
+                <div class="text-[9px] text-fuchsia-300 uppercase font-extrabold leading-none">Sektor Aktif</div>
+                <div id="nav-mission-badge" class="font-fredoka text-xs sm:text-sm font-bold text-amber-300 mt-0.5">MISI 1/5</div>
+            </div>
+
+            <!-- 3 Hearts (Lives) -->
+            <div id="nav-lives-box" class="flex items-center gap-1.5 bg-rose-950/85 border-2 border-rose-500/55 px-3 py-1.5 sm:py-2 rounded-2xl">
+                <i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg"></i>
+                <i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg"></i>
+                <i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg"></i>
+            </div>
+
+            <!-- Live Score -->
+            <div class="flex items-center gap-1.5 sm:gap-2 bg-amber-950/85 border-2 border-amber-400/65 px-3 sm:px-3.5 py-1.5 rounded-2xl shadow-lg">
+                <i class="fa-solid fa-star text-amber-400 text-base sm:text-lg"></i>
+                <span id="nav-score-val" class="font-fredoka font-bold text-base sm:text-xl text-amber-300">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN INTERACTIVE VIEWPORT -->
+    <main id="viewport-wrapper" class="relative w-full flex-grow overflow-hidden flex items-center justify-center">
+        <!-- 3D-Style Galaxy Canvas -->
+        <canvas id="galaxyCanvas" class="w-full h-full block"></canvas>
+
+        <!-- TOP QUESTION HUD (Shown during active gameplay) -->
+        <div id="hud-question" class="absolute top-3 left-1/2 -translate-x-1/2 w-[95%] max-w-4xl pointer-events-none z-20 hidden">
+            <div class="cosmic-panel rounded-3xl px-4 py-3 sm:px-7 sm:py-4 shadow-2xl border-2 border-cyan-400/75">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                    <div class="flex items-center gap-2">
+                        <span id="hud-mission-name" class="px-2.5 py-0.5 rounded-lg text-[11px] font-fredoka font-bold bg-indigo-900 text-cyan-200 border border-cyan-400/40">MISI 1</span>
+                        <span id="hud-q-counter" class="text-xs sm:text-sm font-extrabold text-amber-300">Soal 1/3</span>
+                        <span id="hud-cog-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-fredoka font-bold bg-cyan-400 text-slate-950 shadow">LOTS</span>
+                    </div>
+                    <span class="text-xs text-cyan-200 font-bold hidden sm:inline">
+                        <i class="fa-solid fa-rocket text-amber-400 mr-1"></i>Tabrak asteroid dengan jawaban yang benar!
+                    </span>
+                </div>
+                <p id="hud-q-text" class="font-fredoka text-base sm:text-xl md:text-2xl font-semibold text-white leading-snug drop-shadow">
+                    Memuat pertanyaan...
+                </p>
+            </div>
+        </div>
+
+        <!-- CELEBRATORY FEEDBACK TOAST -->
+        <div id="feedback-toast" class="absolute top-36 left-1/2 -translate-x-1/2 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4 z-30">
+            <div id="feedback-toast-box" class="px-6 py-2.5 rounded-2xl font-fredoka font-bold text-lg sm:text-2xl shadow-2xl flex items-center gap-3 border-2 bg-emerald-950/95 border-emerald-400 text-emerald-300">
+                <i class="fa-solid fa-circle-check text-emerald-400"></i>
+                <span id="feedback-toast-msg">HEBAT! +100 POIN</span>
+            </div>
+        </div>
+
+        <!-- WEBCAM STATUS / FALLBACK NOTIFICATION TOAST -->
+        <div id="cam-notice-toast" class="absolute bottom-4 left-4 max-w-xs pointer-events-none transition-all duration-300 opacity-0 translate-y-3 z-30">
+            <div class="bg-slate-900/95 border-2 border-amber-400/70 rounded-2xl px-4 py-2.5 text-xs text-amber-100 shadow-xl flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-info text-amber-400 text-base mt-0.5"></i>
+                <span id="cam-notice-text">Kamera tidak terdeteksi. Gunakan Mouse, Sentuh Layar, atau Keyboard (Panah / WASD)!</span>
+            </div>
+        </div>
+
+        <!-- WEBCAM CORNER MINI PREVIEW (Shows hand skeleton & active status) -->
+        <div id="webcam-pip" class="absolute bottom-3 right-3 w-36 h-28 sm:w-40 sm:h-32 rounded-2xl border-2 border-cyan-400/80 bg-slate-950/95 overflow-hidden shadow-[0_0_20px_rgba(34,211,238,0.4)] hidden z-20 pointer-events-none">
+            <canvas id="webcamSkeletonCanvas" class="w-full h-full object-cover transform -scale-x-100"></canvas>
+            <div class="absolute top-1.5 left-1.5 bg-slate-950/85 px-2 py-0.5 rounded-md text-[10px] font-fredoka font-bold text-emerald-400 flex items-center gap-1.5 border border-emerald-500/40">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> TANGAN AKTIF
+            </div>
+        </div>
+
+        <!-- EDUCATIONAL EXPLANATION MODAL (Appears on Wrong Asteroid Collision) -->
+        <div id="modal-wrong" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-40 p-4 hidden">
+            <div class="max-w-md w-full cosmic-panel rounded-3xl p-6 text-center border-2 border-rose-500/75">
+                <div class="w-16 h-16 rounded-2xl bg-rose-500/20 text-rose-400 border-2 border-rose-500/50 flex items-center justify-center mx-auto mb-3 text-3xl shadow-lg">
+                    <i class="fa-solid fa-meteor"></i>
+                </div>
+                <h3 class="font-fredoka font-bold text-2xl text-rose-400 mb-1">UPS, KURANG TEPAT!</h3>
+                <p class="text-xs font-bold text-rose-200 mb-3">Kesempatan berkurang 1 nyawa. Yuk baca petunjuk ini:</p>
+                <div id="wrong-explanation-box" class="bg-slate-900/95 border border-cyan-500/35 rounded-2xl p-4 text-sm sm:text-base text-cyan-100 font-semibold leading-relaxed mb-5 text-left">
+                    Penjelasan edukatif muncul di sini.
+                </div>
+                <button onclick="continueAfterWrong()" class="w-full py-3.5 rounded-2xl font-fredoka font-bold text-base text-white btn-cosmic">
+                    COBA LAGI SOAL INI <i class="fa-solid fa-rotate-right ml-1.5"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- SCREEN 1: START SCREEN -->
+    <div id="screen-start" class="fixed inset-0 bg-[#060314]/95 backdrop-blur-xl flex items-center justify-center z-50 p-4">
+        <div class="max-w-lg w-full cosmic-panel rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+            <div class="absolute -top-24 -left-24 w-52 h-52 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-52 h-52 bg-fuchsia-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-tr from-cyan-400 via-indigo-500 to-fuchsia-600 shadow-xl shadow-fuchsia-500/35 mb-3 animate-hover">
+                <i class="fa-solid fa-rocket text-3xl sm:text-4xl text-white"></i>
+            </div>
+
+            <h1 class="font-fredoka font-bold text-3xl sm:text-4xl text-cyan-300 glow-cyan tracking-wide">SPACE MISSION</h1>
+            <p class="font-fredoka font-bold text-xs sm:text-sm text-amber-300 tracking-widest uppercase mt-1 mb-5">PETUALANGAN LUAR ANGKASA</p>
+
+            <!-- Subject & Curriculum Card -->
+            <div class="bg-slate-950/85 border border-cyan-500/35 rounded-2xl p-3.5 mb-5 text-left text-xs sm:text-sm space-y-1.5">
+                <div class="flex justify-between"><span class="text-cyan-400 font-extrabold">Mata Pelajaran:</span> <span class="text-white font-bold">IPAS</span></div>
+                <div class="flex justify-between"><span class="text-cyan-400 font-extrabold">Materi:</span> <span class="text-white font-bold">Siklus Hidup Hewan & Tumbuhan</span></div>
+                <div class="flex justify-between"><span class="text-cyan-400 font-extrabold">Kelas:</span> <span class="text-amber-300 font-bold">3 SD (5 Misi • 15 Soal)</span></div>
+            </div>
+
+            <!-- Student Name Input -->
+            <div class="mb-5 text-left">
+                <label for="student-name-input" class="block text-xs font-extrabold text-cyan-300 uppercase tracking-wider mb-1.5">
+                    Masukkan Nama Siswa / Astronot:
+                </label>
+                <input type="text" id="student-name-input" placeholder="Contoh: Raka Pratama" maxlength="18"
+                    oninput="clearNameValidation()"
+                    onkeydown="if(event.key==='Enter') startAdventure()"
+                    class="w-full px-4 py-3.5 rounded-2xl bg-slate-950 border-2 border-cyan-400/50 focus:border-cyan-300 focus:outline-none text-white font-fredoka font-bold text-center text-lg sm:text-xl shadow-inner transition">
+                <p id="name-validation-msg" class="text-xs text-rose-400 font-extrabold mt-1.5 hidden text-center">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Ayo ketik namamu dulu sebelum meluncur ke luar angkasa!
+                </p>
+            </div>
+
+            <button onclick="startAdventure()" class="w-full py-4 rounded-2xl font-fredoka font-bold text-lg sm:text-xl text-white btn-cosmic flex items-center justify-center gap-3">
+                <i class="fa-solid fa-shuttle-space"></i> MULAI PETUALANGAN
+            </button>
+
+            <p class="mt-4 text-xs text-slate-300 font-semibold">
+                <i class="fa-solid fa-hand-sparkles text-cyan-400 mr-1"></i> Kontrol Gerak Tangan (Webcam), Mouse, Sentuh, atau Keyboard!
+            </p>
+        </div>
+    </div>
+
+    <!-- SCREEN 2: MISSION MAP SCREEN -->
+    <div id="screen-map" class="fixed inset-0 bg-[#060314]/90 backdrop-blur-lg flex items-center justify-center z-40 p-4 pt-20 hidden">
+        <div class="max-w-3xl w-full cosmic-panel rounded-3xl p-5 sm:p-8 text-center">
+            <h2 class="font-fredoka font-bold text-2xl sm:text-3xl text-amber-300 glow-gold mb-1">PETA MISI GALAKSI</h2>
+            <p class="text-xs sm:text-sm text-cyan-100 font-semibold mb-4">Selesaikan misi secara berurutan untuk membuka sektor berikutnya!</p>
+
+            <!-- Overall Progress Bar -->
+            <div class="max-w-md mx-auto mb-6">
+                <div class="flex justify-between text-xs font-extrabold text-cyan-300 mb-1">
+                    <span>Progres Penjelajahan</span>
+                    <span id="map-progress-text">0 / 5 Misi Selesai</span>
+                </div>
+                <div class="w-full h-3.5 bg-slate-950 rounded-full p-0.5 border border-cyan-500/40 overflow-hidden">
+                    <div id="map-progress-bar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 5 Mission Cards Grid -->
+            <div id="mission-grid" class="grid grid-cols-1 sm:grid-cols-5 gap-3 mb-6">
+                <!-- Rendered dynamically -->
+            </div>
+
+            <!-- Selected Mission Preview Box -->
+            <div class="bg-slate-950/90 border-2 border-cyan-500/35 rounded-2xl p-4 mb-6 text-left flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span id="preview-m-title" class="font-fredoka font-bold text-base sm:text-lg text-cyan-300">MISI 1: PLANET KUPU-KUPU</span>
+                        <span id="preview-m-diff" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Kecepatan Dasar</span>
+                    </div>
+                    <p id="preview-m-desc" class="text-xs sm:text-sm text-slate-300 font-semibold">Pelajari tahapan metamorfosis sempurna kupu-kupu.</p>
+                </div>
+                <button onclick="launchSelectedMission()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-fredoka font-bold text-base text-white btn-cosmic whitespace-nowrap flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> LUNCURKAN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 3: MISSION COMPLETE MODAL -->
+    <div id="modal-mission-complete" class="fixed inset-0 bg-[#060314]/90 backdrop-blur-lg flex items-center justify-center z-50 p-4 hidden">
+        <div class="max-w-md w-full cosmic-panel rounded-3xl p-6 sm:p-8 text-center border-2 border-emerald-400/75">
+            <div class="w-20 h-20 rounded-full bg-emerald-500/20 text-emerald-400 border-2 border-emerald-400 flex items-center justify-center mx-auto mb-3 text-4xl shadow-lg animate-bounce">
+                <i class="fa-solid fa-medal"></i>
+            </div>
+            <h2 id="mc-title" class="font-fredoka font-bold text-2xl sm:text-3xl text-emerald-300 glow-cyan mb-1">MISI SELESAI!</h2>
+            <p id="mc-subtitle" class="text-sm sm:text-base font-bold text-white mb-4">Hebat sekali, Astronot!</p>
+
+            <div class="bg-cyan-950/70 border border-cyan-400/45 rounded-2xl p-3 mb-4 text-xs sm:text-sm font-bold text-cyan-200">
+                <i class="fa-solid fa-lock-open text-amber-400 mr-1.5"></i> <span id="mc-unlock-notice">Misi berikutnya telah terbuka!</span>
+            </div>
+
+            <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-2 mb-6 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-slate-400 font-bold">Skor Misi Ini:</span>
+                    <span id="mc-mission-score" class="font-fredoka font-bold text-lg text-emerald-400">+300 POIN</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400 font-bold">Total Skor Galaksi:</span>
+                    <span id="mc-total-score" class="font-fredoka font-bold text-xl text-amber-300">300</span>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <button onclick="goToNextMission()" class="w-full py-3.5 rounded-2xl font-fredoka font-bold text-base sm:text-lg text-white btn-cosmic flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-forward"></i> LANJUT MISI BERIKUTNYA
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="retryMission()" class="py-3 rounded-2xl font-fredoka font-bold text-sm text-amber-300 bg-slate-900 hover:bg-slate-800 border-2 border-amber-400/50 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left"></i> ULANGI MISI
+                    </button>
+                    <button onclick="openMissionMap()" class="py-3 rounded-2xl font-fredoka font-bold text-sm text-cyan-300 bg-slate-900 hover:bg-slate-800 border-2 border-cyan-400/50 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-map"></i> PETA MISI
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 4: GAME OVER MODAL -->
+    <div id="modal-gameover" class="fixed inset-0 bg-[#060314]/92 backdrop-blur-lg flex items-center justify-center z-50 p-4 hidden">
+        <div class="max-w-md w-full cosmic-panel rounded-3xl p-6 sm:p-8 text-center border-2 border-rose-500/75">
+            <div class="w-20 h-20 rounded-full bg-rose-500/20 text-rose-400 border-2 border-rose-400 flex items-center justify-center mx-auto mb-3 text-4xl shadow-lg">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h2 class="font-fredoka font-bold text-2xl sm:text-3xl text-rose-400 mb-1">ENERGI PESAWAT HABIS!</h2>
+            <p id="go-message" class="text-sm sm:text-base font-bold text-white mb-5">Jangan menyerah, Astronot! Ayo coba lagi!</p>
+
+            <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 mb-6 text-sm flex justify-between items-center">
+                <span class="text-slate-400 font-bold">Total Skor Saat Ini:</span>
+                <span id="go-score" class="font-fredoka font-bold text-xl text-amber-300">0</span>
+            </div>
+
+            <div class="space-y-2.5">
+                <button onclick="retryMission()" class="w-full py-3.5 rounded-2xl font-fredoka font-bold text-base sm:text-lg text-white btn-cosmic flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-left"></i> ULANGI MISI
+                </button>
+                <button onclick="openMissionMap()" class="w-full py-3 rounded-2xl font-fredoka font-bold text-sm text-cyan-300 bg-slate-900 hover:bg-slate-800 border-2 border-cyan-400/50 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-map"></i> PETA MISI
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 5: GRAND VICTORY SCREEN (After completing Misi 5) -->
+    <div id="modal-victory" class="fixed inset-0 bg-[#060314]/95 backdrop-blur-xl flex items-center justify-center z-50 p-4 hidden">
+        <div class="max-w-md w-full cosmic-panel rounded-3xl p-6 sm:p-8 text-center border-2 border-amber-400/80 relative overflow-hidden">
+            <div class="text-6xl text-amber-400 mb-3 animate-bounce">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+            <h2 class="font-fredoka font-bold text-3xl sm:text-4xl text-amber-300 glow-gold mb-1">MISI GALAKSI BERHASIL!</h2>
+            <p id="vic-appreciation" class="text-base sm:text-lg font-extrabold text-white mb-4">
+                Selamat, Astronot! Kamu telah menyelamatkan seluruh galaksi!
+            </p>
+
+            <div class="flex justify-center gap-2 text-3xl text-amber-400 mb-5">
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+            </div>
+
+            <div class="bg-slate-950/90 border border-amber-400/35 rounded-2xl p-4 space-y-2.5 mb-6 text-sm">
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 font-bold">Total Skor Akhir:</span>
+                    <span id="vic-final-score" class="font-fredoka font-bold text-2xl text-amber-300">1500</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 font-bold">Pangkat Tertinggi:</span>
+                    <span class="px-2.5 py-0.5 rounded-lg bg-amber-400/20 text-amber-300 border border-amber-400/50 font-fredoka font-bold text-xs">
+                        KADET GALAKSI LEGENDARIS
+                    </span>
+                </div>
+            </div>
+
+            <button onclick="playAgainFullReset()" class="w-full py-4 rounded-2xl font-fredoka font-bold text-lg text-white btn-cosmic flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i> MAIN KEMBALI
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. WEB AUDIO SYNTHESIZER (Zero External Audio Dependencies)
+           ========================================================================= */
+        class SpaceAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playLaunch() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(240, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(680, this.ctx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.28);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.28);
+            }
+            playCorrect() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const t = this.ctx.currentTime + idx * 0.065;
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.22, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.24);
+                });
+            }
+            playWrong() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(95, this.ctx.currentTime + 0.34);
+                gain.gain.setValueAtTime(0.24, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.35);
+            }
+        }
+        const sfx = new SpaceAudio();
+
+        function toggleAudio() {
+            sfx.enabled = !sfx.enabled;
+            const icon = document.getElementById('audio-status-icon');
+            icon.className = sfx.enabled ? 'fa-solid fa-volume-high text-sm' : 'fa-solid fa-volume-xmark text-sm text-rose-400';
+        }
+
+        /* =========================================================================
+           2. CURRICULUM DATA: IPAS KELAS 3 SD (5 MISSIONS x 3 QUESTIONS = 15 SOAL)
+           ========================================================================= */
+        const MISSIONS_DATA = [
+            {
+                id: 1,
+                title: "Misi 1: Planet Kupu-Kupu",
+                shortName: "Planet Kupu-Kupu",
+                subtitle: "Metamorfosis Sempurna",
+                diffTag: "Kecepatan Dasar",
+                speedY: 1.0,
+                oscillateAmp: 0,
+                accentColor: "#22d3ee",
+                desc: "Jelajahi Planet Kupu-Kupu dan kenali tahapan metamorfosis sempurna serangga bersayap indah!",
+                questions: [
+                    {
+                        cog: "LOTS",
+                        text: "Urutan siklus hidup kupu-kupu yang benar adalah telur → ulat → ... → kupu-kupu.",
+                        options: ["Kepompong (pupa)", "Berudu (kecebong)", "Nimfa muda"],
+                        correctIndex: 0,
+                        explanation: "Setelah menjadi ulat (larva), kupu-kupu membungkus diri menjadi kepompong (pupa) sebelum berubah menjadi kupu-kupu dewasa."
+                    },
+                    {
+                        cog: "MOTS",
+                        text: "Pada tahap manakah kupu-kupu sangat aktif memakan daun untuk menyimpan cadangan energi?",
+                        options: ["Tahap ulat (larva)", "Tahap telur kecil", "Tahap kepompong"],
+                        correctIndex: 0,
+                        explanation: "Saat menjadi ulat (larva), hewan ini aktif memakan dedaunan hijau agar tumbuh besar sebelum berpuasa di dalam kepompong."
+                    },
+                    {
+                        cog: "HOTS",
+                        text: "Di taman bunga sekolah, banyak kepompong menetas menjadi kupu-kupu. Apa manfaat kupu-kupu dewasa bagi tumbuhan berbunga?",
+                        options: ["Membantu penyerbukan", "Memakan akar pohon", "Membuat daun layu"],
+                        correctIndex: 0,
+                        explanation: "Kupu-kupu dewasa mengisap nektar bunga sambil membantu penyerbukan sehingga bunga dapat menghasilkan buah dan biji baru."
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "Misi 2: Bulan Katak",
+                shortName: "Bulan Katak",
+                subtitle: "Siklus Hidup Amfibi",
+                diffTag: "Kecepatan Sedang",
+                speedY: 1.3,
+                oscillateAmp: 0,
+                accentColor: "#f59e0b",
+                desc: "Mendaratlah di Bulan Katak dan pelajari perubahan unik amfibi yang hidup di air dan di darat!",
+                questions: [
+                    {
+                        cog: "LOTS",
+                        text: "Anak katak yang baru menetas dari telur, berekor, dan berenang di air disebut...",
+                        options: ["Berudu (kecebong)", "Kepompong (pupa)", "Nimfa bersayap"],
+                        correctIndex: 0,
+                        explanation: "Telur katak menetas di air menjadi berudu (kecebong) yang berenang menggunakan ekor dan bernapas dengan insang."
+                    },
+                    {
+                        cog: "MOTS",
+                        text: "Perubahan alat pernapasan yang terjadi saat berudu tumbuh menjadi katak dewasa adalah...",
+                        options: ["Insang jadi paru-paru", "Paru-paru jadi insang", "Sayap tumbuh lebar"],
+                        correctIndex: 0,
+                        explanation: "Berudu bernapas dengan insang di dalam air, lalu saat tumbuh menjadi katak dewasa alat pernapasannya berubah menjadi paru-paru dan kulit."
+                    },
+                    {
+                        cog: "HOTS",
+                        text: "Sebuah kolam di dekat sawah mengering saat kemarau panjang. Tahap siklus hidup katak manakah yang paling terancam gagal tumbuh?",
+                        options: ["Telur dan berudu", "Katak dewasa lompat", "Kupu-kupu terbang"],
+                        correctIndex: 0,
+                        explanation: "Katak bertelur di air dan berudu hanya dapat bertahan hidup di dalam air. Jika kolam mengering, telur dan berudu tidak dapat hidup."
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "Misi 3: Stasiun Belalang",
+                shortName: "Stasiun Belalang",
+                subtitle: "Metamorfosis Tidak Sempurna",
+                diffTag: "Asteroid Berosilasi",
+                speedY: 1.45,
+                oscillateAmp: 38,
+                accentColor: "#10b981",
+                desc: "Kunjungi Stasiun Belalang untuk membedakan siklus hidup hewan tanpa tahap kepompong!",
+                questions: [
+                    {
+                        cog: "LOTS",
+                        text: "Hewan muda yang baru menetas pada metamorfosis tidak sempurna (seperti belalang) disebut...",
+                        options: ["Nimfa", "Pupa", "Larva"],
+                        correctIndex: 0,
+                        explanation: "Pada metamorfosis tidak sempurna, telur menetas menjadi hewan muda bernama nimfa yang bentuknya sudah mirip dengan induknya."
+                    },
+                    {
+                        cog: "MOTS",
+                        text: "Apa perbedaan utama siklus hidup belalang dibandingkan siklus hidup kupu-kupu?",
+                        options: ["Tanpa tahap kepompong", "Tidak melalui telur", "Berenang di dasar laut"],
+                        correctIndex: 0,
+                        explanation: "Belalang mengalami metamorfosis tidak sempurna (telur → nimfa → belalang dewasa) sehingga tidak melewati tahap kepompong (pupa)."
+                    },
+                    {
+                        cog: "HOTS",
+                        text: "Di kebun sayur ditemukan banyak nimfa belalang di daun sawi. Mengapa belalang dewasa lebih sulit ditangkap daripada nimfa?",
+                        options: ["Sayapnya sudah tumbuh", "Berubah jadi kepompong", "Berenang di kolam"],
+                        correctIndex: 0,
+                        explanation: "Nimfa belalang belum memiliki sayap yang sempurna, sedangkan belalang dewasa sudah bersayap sehingga mampu terbang cepat."
+                    }
+                ]
+            },
+            {
+                id: 4,
+                title: "Misi 4: Nebula Biji",
+                shortName: "Nebula Biji",
+                subtitle: "Siklus Hidup Tumbuhan",
+                diffTag: "Kecepatan Tinggi",
+                speedY: 1.75,
+                oscillateAmp: 24,
+                accentColor: "#a855f7",
+                desc: "Telusuri Nebula Biji dan saksikan pertumbuhan tumbuhan dari biji kecil hingga berbunga dan berbuah!",
+                questions: [
+                    {
+                        cog: "LOTS",
+                        text: "Sebagian besar tumbuhan berbunga seperti mangga dan kacang hijau memulai siklus hidupnya dari...",
+                        options: ["Biji", "Kepompong", "Telur"],
+                        correctIndex: 0,
+                        explanation: "Biji merupakan awal mula kehidupan baru pada sebagian besar tumbuhan berbunga."
+                    },
+                    {
+                        cog: "MOTS",
+                        text: "Urutan siklus hidup tanaman kacang hijau yang tepat adalah biji → ... → tumbuhan muda → tumbuhan dewasa.",
+                        options: ["Kecambah", "Buah matang", "Bunga layu"],
+                        correctIndex: 0,
+                        explanation: "Saat biji mendapatkan air dan udara cukup, biji akan tumbuh menjadi kecambah (tunas kecil berakar) sebelum menjadi tumbuhan muda."
+                    },
+                    {
+                        cog: "HOTS",
+                        text: "Siti menanam biji kacang hijau di kapas basah, sedangkan Bima menaruh bijinya di kapas kering tanpa air. Mengapa biji milik Bima tidak tumbuh menjadi kecambah?",
+                        options: ["Biji butuh air", "Biji butuh kepompong", "Kapas terlalu lembut"],
+                        correctIndex: 0,
+                        explanation: "Air sangat dibutuhkan untuk melunakkan kulit biji dan mengaktifkan pertumbuhan embrio di dalam biji agar dapat berkecambah."
+                    }
+                ]
+            },
+            {
+                id: 5,
+                title: "Misi 5: Galaksi Harmoni",
+                shortName: "Galaksi Harmoni",
+                subtitle: "Analisis & Pemecahan Masalah",
+                diffTag: "Tantangan Akhir",
+                speedY: 2.0,
+                oscillateAmp: 46,
+                accentColor: "#ec4899",
+                desc: "Selesaikan tantangan pamungkas di Galaksi Harmoni dengan menjaga kelestarian siklus hidup makhluk hidup!",
+                questions: [
+                    {
+                        cog: "LOTS",
+                        text: "Tindakan sederhana yang membantu menjaga kelestarian siklus hidup tumbuhan di sekolah adalah...",
+                        options: ["Menyiram tanaman rutin", "Memetik semua bunga", "Menginjak tunas muda"],
+                        correctIndex: 0,
+                        explanation: "Menyiram dan merawat tanaman membantu tumbuhan tumbuh subur hingga berbunga dan menghasilkan biji baru."
+                    },
+                    {
+                        cog: "MOTS",
+                        text: "Pak Budi rajin menguras bak mandi dan menutup tempat air di rumah untuk memutus siklus hidup nyamuk pada tahap...",
+                        options: ["Telur dan jentik", "Nyamuk dewasa", "Kepompong kupu-kupu"],
+                        correctIndex: 0,
+                        explanation: "Nyamuk bertelur dan menetas menjadi jentik (larva) di air tergenang. Menguras bak mandi memutus siklus hidup nyamuk sejak dini."
+                    },
+                    {
+                        cog: "HOTS",
+                        text: "Di suatu desa, banyak warga menangkap katak sawah secara berlebihan. Dampak yang terjadi pada siklus hidup hewan di sawah adalah...",
+                        options: ["Serangga hama meningkat", "Padi tumbuh makin lebat", "Nyamuk menghilang semua"],
+                        correctIndex: 0,
+                        explanation: "Katak adalah pemakan serangga di sawah. Jika katak berkurang drastis, populasi serangga pemakan tanaman padi akan meningkat pesat."
+                    }
+                ]
+            }
+        ];
+
+        /* =========================================================================
+           3. GAME STATE & NAVIGATION LOGIC
+           ========================================================================= */
+        const gameState = {
+            studentName: "Astronot",
+            totalScore: 0,
+            missionScore: 0,
+            missionStartScore: 0,
+            lives: 3,
+            unlockedMissionIndex: 0, // 0 to 4
+            completedMissions: [false, false, false, false, false],
+            selectedMissionIndex: 0,
+            currentQuestionIndex: 0,
+            isPlaying: false,
+            isPaused: false,
+            invulnerableTimer: 0, // Frames of invulnerability after wrong hit
+            webcamActive: false
+        };
+
+        const canvas = document.getElementById('galaxyCanvas');
+        const ctx = canvas.getContext('2d');
+        let W = 0, H = 0;
+
+        function resizeCanvas() {
+            W = canvas.clientWidth;
+            H = canvas.clientHeight;
+            canvas.width = W;
+            canvas.height = H;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function clearNameValidation() {
+            document.getElementById('name-validation-msg').classList.add('hidden');
+            document.getElementById('student-name-input').classList.remove('border-rose-500');
+        }
+
+        function startAdventure() {
+            const input = document.getElementById('student-name-input');
+            const nameVal = input.value.trim();
+            if (!nameVal) {
+                document.getElementById('name-validation-msg').classList.remove('hidden');
+                input.classList.add('border-rose-500', 'shake-now');
+                setTimeout(() => input.classList.remove('shake-now'), 460);
+                input.focus();
+                return;
+            }
+            sfx.init();
+            sfx.playLaunch();
+            gameState.studentName = nameVal;
+            document.getElementById('nav-student-name').innerText = gameState.studentName;
+
+            document.getElementById('screen-start').classList.add('hidden');
+            document.getElementById('top-navbar').classList.remove('hidden');
+            openMissionMap();
+        }
+
+        function updateNavbar() {
+            document.getElementById('nav-student-name').innerText = gameState.studentName;
+            document.getElementById('nav-mission-badge').innerText = `MISI ${gameState.selectedMissionIndex + 1}/5`;
+            document.getElementById('nav-score-val').innerText = gameState.totalScore;
+
+            const heartsEl = document.getElementById('nav-lives-box');
+            heartsEl.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                if (i < gameState.lives) {
+                    heartsEl.innerHTML += '<i class="fa-solid fa-heart text-rose-500 text-base sm:text-lg drop-shadow"></i>';
+                } else {
+                    heartsEl.innerHTML += '<i class="fa-solid fa-heart text-slate-700 text-base sm:text-lg"></i>';
+                }
+            }
+        }
+
+        function openMissionMap() {
+            gameState.isPlaying = false;
+            gameState.isPaused = false;
+            asteroids = [];
+            document.getElementById('hud-question').classList.add('hidden');
+            document.getElementById('modal-mission-complete').classList.add('hidden');
+            document.getElementById('modal-gameover').classList.add('hidden');
+            document.getElementById('modal-victory').classList.add('hidden');
+            document.getElementById('modal-wrong').classList.add('hidden');
+
+            // Update progress bar
+            const completedCount = gameState.completedMissions.filter(Boolean).length;
+            document.getElementById('map-progress-text').innerText = `${completedCount} / 5 Misi Selesai`;
+            document.getElementById('map-progress-bar').style.width = `${(completedCount / 5) * 100}%`;
+
+            // Ensure selectedMissionIndex is unlocked
+            if (gameState.selectedMissionIndex > gameState.unlockedMissionIndex) {
+                gameState.selectedMissionIndex = gameState.unlockedMissionIndex;
+            }
+
+            renderMissionGrid();
+            selectMissionCard(gameState.selectedMissionIndex);
+            updateNavbar();
+            document.getElementById('screen-map').classList.remove('hidden');
+        }
+
+        function renderMissionGrid() {
+            const grid = document.getElementById('mission-grid');
+            grid.innerHTML = '';
+
+            MISSIONS_DATA.forEach((m, idx) => {
+                const isUnlocked = idx <= gameState.unlockedMissionIndex;
+                const isCompleted = gameState.completedMissions[idx];
+                const isSelected = idx === gameState.selectedMissionIndex;
+
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.disabled = !isUnlocked;
+
+                let cardStyle = 'bg-slate-950/80 border-slate-800 opacity-50 cursor-not-allowed';
+                if (isUnlocked) {
+                    cardStyle = isSelected
+                        ? 'bg-indigo-950/95 border-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.45)] scale-[1.03]'
+                        : 'bg-slate-900/90 border-indigo-500/40 hover:border-cyan-400/70 cursor-pointer';
+                }
+
+                card.className = `p-3.5 rounded-2xl border-2 text-center transition flex flex-col items-center justify-between gap-1.5 ${cardStyle}`;
+                card.onclick = () => selectMissionCard(idx);
+
+                let statusBadge = '<span class="text-[10px] font-extrabold text-slate-500"><i class="fa-solid fa-lock mr-1"></i>Terkunci</span>';
+                if (isCompleted) {
+                    statusBadge = '<span class="text-[10px] font-extrabold text-emerald-400"><i class="fa-solid fa-circle-check mr-1"></i>Selesai</span>';
+                } else if (isUnlocked) {
+                    statusBadge = '<span class="text-[10px] font-extrabold text-amber-300"><i class="fa-solid fa-unlock mr-1"></i>Terbuka</span>';
+                }
+
+                card.innerHTML = `
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center font-fredoka font-bold text-sm ${
+                        isCompleted ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50' :
+                        isUnlocked ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50' : 'bg-slate-900 text-slate-600'
+                    }">
+                        ${isCompleted ? '<i class="fa-solid fa-check"></i>' : m.id}
+                    </div>
+                    <div class="font-fredoka font-bold text-xs sm:text-sm text-white leading-tight">${m.shortName}</div>
+                    ${statusBadge}
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function selectMissionCard(idx) {
+            if (idx > gameState.unlockedMissionIndex) return;
+            gameState.selectedMissionIndex = idx;
+            const m = MISSIONS_DATA[idx];
+            document.getElementById('preview-m-title').innerText = m.title;
+            document.getElementById('preview-m-diff').innerText = m.diffTag;
+            document.getElementById('preview-m-desc').innerText = m.desc;
+            renderMissionGrid();
+            updateNavbar();
+        }
+
+        function launchSelectedMission() {
+            sfx.init();
+            sfx.playLaunch();
+            document.getElementById('screen-map').classList.add('hidden');
+
+            gameState.lives = 3;
+            gameState.currentQuestionIndex = 0;
+            gameState.missionScore = 0;
+            gameState.missionStartScore = gameState.totalScore;
+            gameState.invulnerableTimer = 0;
+            gameState.isPlaying = true;
+            gameState.isPaused = false;
+
+            ship.x = W * 0.5;
+            ship.y = H - 90;
+            ship.targetX = ship.x;
+            ship.targetY = ship.y;
+            ship.trail = [];
+
+            updateNavbar();
+            spawnAsteroidsForQuestion();
+        }
+
+        /* =========================================================================
+           4. ASTEROID SPAWNING, COLLISION & QUESTION PROGRESSION
+           ========================================================================= */
+        let asteroids = [];
+        let particles = [];
+        let confetti = [];
+        const CHOICE_LETTERS = ["A", "B", "C"];
+
+        function spawnParticles(x, y, primaryColor, count = 28) {
+            const colors = [primaryColor, "#facc15", "#22d3ee", "#e879f9", "#ffffff"];
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = 2.2 + Math.random() * 6.8;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    size: 3 + Math.random() * 5.5,
+                    color: colors[i % colors.length],
+                    alpha: 1,
+                    decay: 0.02 + Math.random() * 0.015,
+                    starShape: i % 2 === 0
+                });
+            }
+        }
+
+        function spawnVictoryConfetti() {
+            confetti = [];
+            const colors = ["#22d3ee", "#facc15", "#e879f9", "#34d399", "#fb7185"];
+            for (let i = 0; i < 90; i++) {
+                confetti.push({
+                    x: Math.random() * W,
+                    y: Math.random() * H - H,
+                    w: 7 + Math.random() * 7,
+                    h: 10 + Math.random() * 8,
+                    vy: 2.5 + Math.random() * 3.5,
+                    vx: (Math.random() - 0.5) * 2.5,
+                    rot: Math.random() * Math.PI * 2,
+                    rotSpd: (Math.random() - 0.5) * 0.12,
+                    color: colors[i % colors.length]
+                });
+            }
+        }
+
+        function spawnAsteroidsForQuestion() {
+            asteroids = [];
+            const mission = MISSIONS_DATA[gameState.selectedMissionIndex];
+            const qData = mission.questions[gameState.currentQuestionIndex];
+
+            // Update Top Question HUD
+            const hud = document.getElementById('hud-question');
+            hud.classList.remove('hidden');
+            document.getElementById('hud-mission-name').innerText = mission.shortName.toUpperCase();
+            document.getElementById('hud-q-counter').innerText = `Soal ${gameState.currentQuestionIndex + 1}/3`;
+
+            const cogBadge = document.getElementById('hud-cog-badge');
+            cogBadge.innerText = qData.cog;
+            cogBadge.className = `px-2.5 py-0.5 rounded-lg text-xs font-fredoka font-bold text-slate-950 shadow ${
+                qData.cog === 'HOTS' ? 'bg-rose-400' : (qData.cog === 'MOTS' ? 'bg-amber-400' : 'bg-cyan-400')
+            }`;
+            document.getElementById('hud-q-text').innerText = qData.text;
+
+            // Calculate 3 distinct non-overlapping horizontal columns
+            const count = qData.options.length; // 3 options
+            const astRadius = Math.max(54, Math.min(72, W / 8.2));
+            const safeMargin = astRadius + mission.oscillateAmp + 24;
+            const usableWidth = Math.max(220, W - safeMargin * 2);
+            const colStep = count > 1 ? usableWidth / (count - 1) : 0;
+
+            // Shuffle column order so correct answer appears in random lanes
+            const laneIndices = [0, 1, 2];
+            for (let i = laneIndices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [laneIndices[i], laneIndices[j]] = [laneIndices[j], laneIndices[i]];
+            }
+
+            const rimPalette = ["#22d3ee", "#f59e0b", "#e879f9"];
+
+            qData.options.forEach((optText, optIdx) => {
+                const lane = laneIndices[optIdx];
+                const baseX = safeMargin + lane * colStep;
+                const startY = -astRadius - 30 - lane * 55; // Staggered vertical entry
+
+                // Generate rugged 3D asteroid polygon vertices
+                const verts = [];
+                const numVerts = 12;
+                for (let v = 0; v < numVerts; v++) {
+                    const ang = (v / numVerts) * Math.PI * 2;
+                    const rMult = 0.88 + ((v * 7 + optIdx * 3) % 5) * 0.045;
+                    verts.push({ ang, rMult });
+                }
+
+                asteroids.push({
+                    x: baseX,
+                    y: startY,
+                    baseX: baseX,
+                    radius: astRadius,
+                    vy: mission.speedY,
+                    oscAmp: mission.oscillateAmp,
+                    oscPhase: optIdx * 1.4,
+                    rot: Math.random() * Math.PI * 2,
+                    rotSpd: (optIdx % 2 === 0 ? 1 : -1) * 0.012,
+                    label: CHOICE_LETTERS[optIdx],
+                    text: optText,
+                    isCorrect: optIdx === qData.correctIndex,
+                    rimColor: rimPalette[optIdx % rimPalette.length],
+                    verts
+                });
+            });
+        }
+
+        function showCelebrationToast(msg) {
+            const toast = document.getElementById('feedback-toast');
+            document.getElementById('feedback-toast-msg').innerText = msg;
+            toast.classList.remove('opacity-0', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-4');
+            }, 1350);
+        }
+
+        function handleAsteroidHit(hitAst) {
+            const mission = MISSIONS_DATA[gameState.selectedMissionIndex];
+            const qData = mission.questions[gameState.currentQuestionIndex];
+
+            if (hitAst.isCorrect) {
+                // Correct Answer!
+                sfx.playCorrect();
+                spawnParticles(hitAst.x, hitAst.y, "#34d399", 36);
+                gameState.totalScore += 100;
+                gameState.missionScore += 100;
+                updateNavbar();
+                showCelebrationToast("HEBAT! +100 POIN");
+
+                // Clear asteroids & advance question or mission
+                asteroids = [];
+                gameState.currentQuestionIndex++;
+
+                if (gameState.currentQuestionIndex < mission.questions.length) {
+                    setTimeout(() => {
+                        if (gameState.isPlaying) spawnAsteroidsForQuestion();
+                    }, 550);
+                } else {
+                    completeCurrentMission();
+                }
+            } else {
+                // Wrong Answer!
+                sfx.playWrong();
+                spawnParticles(hitAst.x, hitAst.y, "#fb7185", 32);
+                gameState.lives = Math.max(0, gameState.lives - 1);
+                gameState.invulnerableTimer = 75; // Cooldown protection frames
+                updateNavbar();
+
+                // Screen shake effect
+                const wrapper = document.getElementById('viewport-wrapper');
+                wrapper.classList.add('shake-now');
+                setTimeout(() => wrapper.classList.remove('shake-now'), 460);
+
+                asteroids = [];
+                gameState.isPaused = true;
+
+                if (gameState.lives <= 0) {
+                    // Trigger Game Over Modal
+                    setTimeout(() => {
+                        gameState.isPlaying = false;
+                        document.getElementById('hud-question').classList.add('hidden');
+                        document.getElementById('go-message').innerText =
+                            `Tetap semangat, Astronot ${gameState.studentName}! Kamu pasti bisa menaklukkan misi ini!`;
+                        document.getElementById('go-score').innerText = gameState.totalScore;
+                        document.getElementById('modal-gameover').classList.remove('hidden');
+                    }, 420);
+                } else {
+                    // Show child-friendly explanation modal
+                    document.getElementById('wrong-explanation-box').innerText = qData.explanation;
+                    document.getElementById('modal-wrong').classList.remove('hidden');
+                }
+            }
+        }
+
+        function continueAfterWrong() {
+            document.getElementById('modal-wrong').classList.add('hidden');
+            gameState.isPaused = false;
+            gameState.invulnerableTimer = 60;
+            spawnAsteroidsForQuestion();
+        }
+
+        function completeCurrentMission() {
+            gameState.isPlaying = false;
+            gameState.isPaused = false;
+            document.getElementById('hud-question').classList.add('hidden');
+
+            const idx = gameState.selectedMissionIndex;
+            gameState.completedMissions[idx] = true;
+
+            // Unlock next sequential mission
+            if (idx === gameState.unlockedMissionIndex && gameState.unlockedMissionIndex < MISSIONS_DATA.length - 1) {
+                gameState.unlockedMissionIndex++;
+            }
+
+            if (idx === MISSIONS_DATA.length - 1) {
+                // Completed Misi 5 -> Show Grand Victory Screen!
+                sfx.playCorrect();
+                spawnVictoryConfetti();
+                document.getElementById('vic-appreciation').innerText =
+                    `Luar Biasa, Astronot ${gameState.studentName}! Kamu telah menyelamatkan seluruh galaksi dan menuntaskan 15 tantangan siklus hidup!`;
+                document.getElementById('vic-final-score').innerText = gameState.totalScore;
+                document.getElementById('modal-victory').classList.remove('hidden');
+            } else {
+                // Show Mission Complete Modal
+                const m = MISSIONS_DATA[idx];
+                const nextM = MISSIONS_DATA[idx + 1];
+                document.getElementById('mc-title').innerText = `${m.shortName.toUpperCase()} SELESAI!`;
+                document.getElementById('mc-subtitle').innerText = `Kerja bagus, Astronot ${gameState.studentName}!`;
+                document.getElementById('mc-unlock-notice').innerText = `${nextM.title} kini telah terbuka!`;
+                document.getElementById('mc-mission-score').innerText = `+${gameState.missionScore} POIN`;
+                document.getElementById('mc-total-score').innerText = gameState.totalScore;
+                document.getElementById('modal-mission-complete').classList.remove('hidden');
+            }
+        }
+
+        function goToNextMission() {
+            document.getElementById('modal-mission-complete').classList.add('hidden');
+            if (gameState.selectedMissionIndex < MISSIONS_DATA.length - 1) {
+                gameState.selectedMissionIndex++;
+            }
+            launchSelectedMission();
+        }
+
+        function retryMission() {
+            // Restore score to start of this mission so retrying is fair
+            gameState.totalScore = gameState.missionStartScore;
+            document.getElementById('modal-mission-complete').classList.add('hidden');
+            document.getElementById('modal-gameover').classList.add('hidden');
+            launchSelectedMission();
+        }
+
+        function playAgainFullReset() {
+            gameState.totalScore = 0;
+            gameState.missionScore = 0;
+            gameState.missionStartScore = 0;
+            gameState.lives = 3;
+            gameState.unlockedMissionIndex = 0;
+            gameState.completedMissions = [false, false, false, false, false];
+            gameState.selectedMissionIndex = 0;
+            gameState.currentQuestionIndex = 0;
+            confetti = [];
+            particles = [];
+            asteroids = [];
+            openMissionMap();
+        }
+
+        /* =========================================================================
+           5. CONTROLS: MEDIAPIPE HANDS (OPT-IN) + MOUSE/TOUCH + KEYBOARD
+           ========================================================================= */
+        const ship = {
+            x: 0,
+            y: 0,
+            targetX: 0,
+            targetY: 0,
+            radius: 32,
+            lerp: 0.22,
+            tilt: 0,
+            trail: []
+        };
+
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && gameState.isPlaying) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // Mouse & Touch Direct Movement
+        canvas.addEventListener('mousemove', (e) => {
+            if (!gameState.isPlaying || gameState.isPaused) return;
+            const rect = canvas.getBoundingClientRect();
+            ship.targetX = e.clientX - rect.left;
+            ship.targetY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!gameState.isPlaying || gameState.isPaused || !e.touches[0]) return;
+            const rect = canvas.getBoundingClientRect();
+            ship.targetX = e.touches[0].clientX - rect.left;
+            ship.targetY = e.touches[0].clientY - rect.top;
+        }, { passive: true });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (!gameState.isPlaying || gameState.isPaused || !e.touches[0]) return;
+            const rect = canvas.getBoundingClientRect();
+            ship.targetX = e.touches[0].clientX - rect.left;
+            ship.targetY = e.touches[0].clientY - rect.top;
+        }, { passive: true });
+
+        // MediaPipe Hands Integration (Strictly Opt-In via Button)
+        let mpHands = null;
+        let mpCamera = null;
+
+        function showCamNotice(text) {
+            const box = document.getElementById('cam-notice-toast');
+            document.getElementById('cam-notice-text').innerText = text;
+            box.classList.remove('opacity-0', 'translate-y-3');
+            box.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', 'translate-y-3');
+            }, 4200);
+        }
+
+        function toggleWebcam() {
+            sfx.init();
+            const dot = document.getElementById('cam-status-dot');
+            const label = document.getElementById('cam-status-label');
+            const pip = document.getElementById('webcam-pip');
+            const videoEl = document.getElementById('webcam-input');
+            const skelCanvas = document.getElementById('webcamSkeletonCanvas');
+            const skelCtx = skelCanvas.getContext('2d');
+
+            if (gameState.webcamActive) {
+                if (mpCamera) {
+                    try { mpCamera.stop(); } catch (err) {}
+                }
+                gameState.webcamActive = false;
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                label.innerText = 'Aktifkan Kamera';
+                pip.classList.add('hidden');
+                return;
+            }
+
+            if (typeof Hands === 'undefined' || typeof Camera === 'undefined') {
+                showCamNotice('Pustaka kamera sedang dimuat atau tidak tersedia. Gunakan Mouse, Sentuh, atau Keyboard!');
+                return;
+            }
+
+            label.innerText = 'Menghubungkan...';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
+
+            try {
+                mpHands = new Hands({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                });
+
+                mpHands.setOptions({
+                    maxNumHands: 1,
+                    modelComplexity: 1,
+                    minDetectionConfidence: 0.55,
+                    minTrackingConfidence: 0.55
+                });
+
+                const HAND_CONNECTIONS = [
+                    [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+                    [5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],
+                    [13,17],[17,18],[18,19],[19,20],[0,17]
+                ];
+
+                mpHands.onResults((results) => {
+                    skelCanvas.width = 160;
+                    skelCanvas.height = 120;
+                    skelCtx.clearRect(0, 0, 160, 120);
+                    skelCtx.drawImage(results.image, 0, 0, 160, 120);
+
+                    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                        const lm = results.multiHandLandmarks[0];
+
+                        // Draw hand skeleton overlay on mini preview
+                        skelCtx.strokeStyle = '#22d3ee';
+                        skelCtx.lineWidth = 2;
+                        HAND_CONNECTIONS.forEach(([a, b]) => {
+                            skelCtx.beginPath();
+                            skelCtx.moveTo(lm[a].x * 160, lm[a].y * 120);
+                            skelCtx.lineTo(lm[b].x * 160, lm[b].y * 120);
+                            skelCtx.stroke();
+                        });
+
+                        // Palm Center = average of Wrist (0) and Middle Finger MCP (9)
+                        const rawPalmX = (lm[0].x + lm[9].x) * 0.5;
+                        const rawPalmY = (lm[0].y + lm[9].y) * 0.5;
+
+                        // Highlight palm center dot
+                        skelCtx.fillStyle = '#facc15';
+                        skelCtx.beginPath();
+                        skelCtx.arc(rawPalmX * 160, rawPalmY * 120, 5, 0, Math.PI * 2);
+                        skelCtx.fill();
+
+                        // Mirror horizontally for natural left/right movement
+                        const mirroredX = 1 - rawPalmX;
+                        if (gameState.isPlaying && !gameState.isPaused) {
+                            ship.targetX = mirroredX * W;
+                            ship.targetY = rawPalmY * H;
+                        }
+                    }
+                });
+
+                mpCamera = new Camera(videoEl, {
+                    onFrame: async () => {
+                        if (mpHands && gameState.webcamActive) {
+                            await mpHands.send({ image: videoEl });
+                        }
+                    },
+                    width: 320,
+                    height: 240
+                });
+
+                mpCamera.start()
+                    .then(() => {
+                        gameState.webcamActive = true;
+                        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                        label.innerText = 'Kamera Aktif';
+                        pip.classList.remove('hidden');
+                        showCamNotice('Kamera aktif! Gerakkan telapak tanganmu untuk mengemudikan pesawat!');
+                    })
+                    .catch(() => {
+                        gameState.webcamActive = false;
+                        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                        label.innerText = 'Aktifkan Kamera';
+                        showCamNotice('Izin kamera ditolak atau tidak ditemukan. Gunakan Mouse, Sentuh, atau Keyboard!');
+                    });
+            } catch (err) {
+                gameState.webcamActive = false;
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                label.innerText = 'Aktifkan Kamera';
+                showCamNotice('Kamera tidak tersedia. Gunakan Mouse, Sentuh Layar, atau Keyboard!');
+            }
+        }
+
+        /* =========================================================================
+           6. 3D-STYLE GALAXY CANVAS RENDERING LOOP
+           ========================================================================= */
+        const starLayers = Array.from({ length: 120 }, (_, i) => ({
+            x: Math.random() * 1920,
+            y: Math.random() * 1080,
+            depth: (i % 3) + 1,
+            alpha: 0.4 + Math.random() * 0.6,
+            color: i % 6 === 0 ? '#67e8f9' : i % 8 === 0 ? '#f0abfc' : '#ffffff'
+        }));
+
+        const scenicPlanets = [
+            { xPct: 0.14, yPct: 0.30, r: 54, cTop: '#22d3ee', cBot: '#1e1b4b', hasRing: true, phase: 0 },
+            { xPct: 0.86, yPct: 0.68, r: 68, cTop: '#e879f9', cBot: '#3b0764', hasRing: false, phase: 2.2 },
+            { xPct: 0.80, yPct: 0.22, r: 30, cTop: '#fbbf24', cBot: '#7c2d12', hasRing: false, phase: 4.1 }
+        ];
+
+        let shootingStars = [];
+        let bgTick = 0;
+
+        function renderGalaxyBackground() {
+            bgTick += 0.02;
+            const pulse = 1 + Math.sin(bgTick) * 0.07;
+
+            // Deep Space Radial Gradient
+            const spaceGrad = ctx.createRadialGradient(W * 0.5, H * 0.35, 50, W * 0.5, H * 0.5, Math.max(W, H) * 0.9);
+            spaceGrad.addColorStop(0, '#1e1042');
+            spaceGrad.addColorStop(0.55, '#0c0622');
+            spaceGrad.addColorStop(1, '#050211');
+            ctx.fillStyle = spaceGrad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Swirling Cyan & Magenta Nebulae
+            const nebA = ctx.createRadialGradient(W * 0.24, H * 0.28, 10, W * 0.24, H * 0.28, 290 * pulse);
+            nebA.addColorStop(0, 'rgba(34, 211, 238, 0.18)');
+            nebA.addColorStop(1, 'rgba(34, 211, 238, 0)');
+            ctx.fillStyle = nebA;
+            ctx.fillRect(0, 0, W, H);
+
+            const nebB = ctx.createRadialGradient(W * 0.78, H * 0.70, 10, W * 0.78, H * 0.70, 310 * pulse);
+            nebB.addColorStop(0, 'rgba(217, 70, 239, 0.18)');
+            nebB.addColorStop(1, 'rgba(217, 70, 239, 0)');
+            ctx.fillStyle = nebB;
+            ctx.fillRect(0, 0, W, H);
+
+            // Multi-layer Parallax Stars
+            starLayers.forEach((st) => {
+                st.y += st.depth * 0.55;
+                if (st.y > H) {
+                    st.y = 0;
+                    st.x = Math.random() * W;
+                }
+                ctx.save();
+                ctx.globalAlpha = st.alpha;
+                ctx.fillStyle = st.color;
+                ctx.beginPath();
+                ctx.arc(st.x % W, st.y, st.depth * 0.9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Occasional Shooting Stars
+            if (Math.random() < 0.015 && shootingStars.length < 2) {
+                shootingStars.push({
+                    x: Math.random() * W * 0.75,
+                    y: Math.random() * H * 0.35,
+                    vx: 9 + Math.random() * 6,
+                    vy: 5 + Math.random() * 4,
+                    life: 1
+                });
+            }
+            for (let i = shootingStars.length - 1; i >= 0; i--) {
+                const ss = shootingStars[i];
+                ss.x += ss.vx;
+                ss.y += ss.vy;
+                ss.life -= 0.03;
+                if (ss.life <= 0) {
+                    shootingStars.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                const grad = ctx.createLinearGradient(ss.x, ss.y, ss.x - ss.vx * 6, ss.y - ss.vy * 6);
+                grad.addColorStop(0, `rgba(255, 255, 255, ${ss.life})`);
+                grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(ss.x, ss.y);
+                ctx.lineTo(ss.x - ss.vx * 6, ss.y - ss.vy * 6);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 3D-Shaded Distant Planets
+            scenicPlanets.forEach((p) => {
+                p.phase += 0.015;
+                const px = W * p.xPct;
+                const py = H * p.yPct + Math.sin(p.phase) * 8;
+
+                ctx.save();
+                const pGrad = ctx.createRadialGradient(px - p.r * 0.35, py - p.r * 0.35, p.r * 0.1, px, py, p.r);
+                pGrad.addColorStop(0, p.cTop);
+                pGrad.addColorStop(1, p.cBot);
+                ctx.fillStyle = pGrad;
+                ctx.beginPath();
+                ctx.arc(px, py, p.r, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (p.hasRing) {
+                    ctx.strokeStyle = 'rgba(103, 232, 249, 0.45)';
+                    ctx.lineWidth = 7;
+                    ctx.beginPath();
+                    ctx.ellipse(px, py, p.r * 1.7, p.r * 0.38, -0.25, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+        }
+
+        function renderSpaceship() {
+            if (!gameState.isPlaying) return;
+
+            if (gameState.invulnerableTimer > 0) {
+                gameState.invulnerableTimer--;
+            }
+
+            // Keyboard Arrow / WASD Movement
+            const kbStep = 9.5;
+            if (keys['ArrowLeft'] || keys['KeyA']) ship.targetX -= kbStep;
+            if (keys['ArrowRight'] || keys['KeyD']) ship.targetX += kbStep;
+            if (keys['ArrowUp'] || keys['KeyW']) ship.targetY -= kbStep;
+            if (keys['ArrowDown'] || keys['KeyS']) ship.targetY += kbStep;
+
+            // Clamp within safe playable bounds
+            ship.targetX = Math.max(46, Math.min(W - 46, ship.targetX));
+            ship.targetY = Math.max(135, Math.min(H - 52, ship.targetY));
+
+            const prevX = ship.x;
+            ship.x += (ship.targetX - ship.x) * ship.lerp;
+            ship.y += (ship.targetY - ship.y) * ship.lerp;
+
+            // Glowing Engine Trail
+            ship.trail.push({ x: ship.x, y: ship.y + 24, alpha: 0.72 });
+            if (ship.trail.length > 14) ship.trail.shift();
+
+            ship.trail.forEach((pt, idx) => {
+                pt.y += 2.6;
+                pt.alpha *= 0.88;
+                ctx.save();
+                ctx.globalAlpha = pt.alpha;
+                ctx.fillStyle = idx % 2 === 0 ? '#22d3ee' : '#e879f9';
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, (idx / ship.trail.length) * 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Smooth Banking Tilt
+            const vx = ship.x - prevX;
+            ship.tilt += (Math.max(-0.36, Math.min(0.36, vx * 0.04)) - ship.tilt) * 0.2;
+
+            // Blink slightly during post-hit invulnerability
+            if (gameState.invulnerableTimer > 0 && Math.floor(gameState.invulnerableTimer / 5) % 2 === 0) {
+                return;
+            }
+
+            ctx.save();
+            ctx.translate(ship.x, ship.y);
+            ctx.rotate(ship.tilt);
+
+            // Outer Shield Ring
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, ship.radius + 11, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Pulsing Twin Engine Flame
+            const flameLen = 28 + Math.random() * 16;
+            const flameGrad = ctx.createLinearGradient(0, 22, 0, 22 + flameLen);
+            flameGrad.addColorStop(0, '#22d3ee');
+            flameGrad.addColorStop(0.5, '#facc15');
+            flameGrad.addColorStop(1, 'rgba(236, 72, 153, 0)');
+
+            ctx.fillStyle = flameGrad;
+            ctx.beginPath();
+            ctx.moveTo(-15, 24);
+            ctx.lineTo(-8, 24 + flameLen);
+            ctx.lineTo(0, 24);
+            ctx.lineTo(8, 24 + flameLen);
+            ctx.lineTo(15, 24);
+            ctx.closePath();
+            ctx.fill();
+
+            // Swept Spacecraft Wings (3D Metallic Gradient)
+            const wingGrad = ctx.createLinearGradient(-42, 0, 42, 0);
+            wingGrad.addColorStop(0, '#0891b2');
+            wingGrad.addColorStop(0.5, '#38bdf8');
+            wingGrad.addColorStop(1, '#c026d3');
+
+            ctx.fillStyle = wingGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, -32);
+            ctx.lineTo(42, 24);
+            ctx.lineTo(18, 18);
+            ctx.lineTo(0, 26);
+            ctx.lineTo(-18, 18);
+            ctx.lineTo(-42, 24);
+            ctx.closePath();
+            ctx.fill();
+
+            // Central Fuselage
+            const bodyGrad = ctx.createLinearGradient(-15, -38, 15, 24);
+            bodyGrad.addColorStop(0, '#ffffff');
+            bodyGrad.addColorStop(1, '#cbd5e1');
+            ctx.fillStyle = bodyGrad;
+            ctx.beginPath();
+            ctx.ellipse(0, -2, 15, 34, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Astronaut Cockpit Visor
+            const visorGrad = ctx.createRadialGradient(-4, -12, 2, 0, -8, 13);
+            visorGrad.addColorStop(0, '#cffafe');
+            visorGrad.addColorStop(0.55, '#06b6d4');
+            visorGrad.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = visorGrad;
+            ctx.beginPath();
+            ctx.ellipse(0, -8, 9, 14, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function updateAndRenderAsteroids() {
+            if (!gameState.isPlaying || gameState.isPaused) return;
+
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                const ast = asteroids[i];
+                ast.y += ast.vy;
+                ast.oscPhase += 0.032;
+                ast.x = ast.baseX + Math.sin(ast.oscPhase) * ast.oscAmp;
+                ast.x = Math.max(ast.radius + 18, Math.min(W - ast.radius - 18, ast.x));
+                ast.rot += ast.rotSpd;
+
+                // Seamless top respawn if asteroid passes bottom without being hit
+                if (ast.y - ast.radius > H + 25) {
+                    ast.y = -ast.radius - 35;
+                }
+
+                // Render Large Textured Rotating Asteroid
+                ctx.save();
+                ctx.translate(ast.x, ast.y);
+
+                ctx.save();
+                ctx.rotate(ast.rot);
+                const rockGrad = ctx.createRadialGradient(-ast.radius * 0.3, -ast.radius * 0.3, ast.radius * 0.15, 0, 0, ast.radius);
+                rockGrad.addColorStop(0, '#7c3aed');
+                rockGrad.addColorStop(0.55, '#3b0764');
+                rockGrad.addColorStop(1, '#1e1b4b');
+
+                ctx.fillStyle = rockGrad;
+                ctx.beginPath();
+                ast.verts.forEach((v, vi) => {
+                    const vx = Math.cos(v.ang) * ast.radius * v.rMult;
+                    const vy = Math.sin(v.ang) * ast.radius * v.rMult;
+                    if (vi === 0) ctx.moveTo(vx, vy);
+                    else ctx.lineTo(vx, vy);
+                });
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = ast.rimColor;
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+
+                // 3D Craters
+                ctx.fillStyle = 'rgba(12, 6, 32, 0.65)';
+                ctx.beginPath();
+                ctx.arc(-ast.radius * 0.32, -ast.radius * 0.25, ast.radius * 0.17, 0, Math.PI * 2);
+                ctx.arc(ast.radius * 0.35, ast.radius * 0.28, ast.radius * 0.14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // Option Badge (A, B, C) at Top
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#060314';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(0, -ast.radius + 2, 16, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#060314';
+                ctx.font = 'bold 15px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(ast.label, 0, -ast.radius + 2);
+
+                // High-Contrast Answer Pill
+                const words = ast.text.split(' ');
+                const lines = [];
+                let curr = words[0] || '';
+                ctx.font = 'bold 15px Fredoka, sans-serif';
+                const maxLineW = ast.radius * 2.15;
+
+                for (let w = 1; w < words.length; w++) {
+                    const test = curr + ' ' + words[w];
+                    if (ctx.measureText(test).width <= maxLineW) {
+                        curr = test;
+                    } else {
+                        lines.push(curr);
+                        curr = words[w];
+                    }
+                }
+                lines.push(curr);
+
+                const lineH = 19;
+                const boxH = lines.length * lineH + 12;
+                const boxW = Math.max(ast.radius * 1.95, ...lines.map((l) => ctx.measureText(l).width + 22));
+
+                ctx.fillStyle = 'rgba(6, 3, 20, 0.92)';
+                ctx.strokeStyle = ast.rimColor;
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.roundRect(-boxW / 2, -boxH / 2 + 8, boxW, boxH, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                const startTextY = 8 - ((lines.length - 1) * lineH) / 2;
+                lines.forEach((l, li) => {
+                    ctx.fillText(l, 0, startTextY + li * lineH);
+                });
+
+                ctx.restore();
+
+                // Collision Check with Spaceship (respecting invulnerability frames)
+                if (gameState.invulnerableTimer <= 0) {
+                    const dist = Math.hypot(ship.x - ast.x, ship.y - ast.y);
+                    if (dist < ast.radius + ship.radius - 6) {
+                        handleAsteroidHit(ast);
+                        break;
+                    }
+                }
+            }
+        }
+
+        function updateAndRenderParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                if (p.starShape) {
+                    ctx.moveTo(p.x, p.y - p.size * 1.4);
+                    ctx.lineTo(p.x + p.size, p.y);
+                    ctx.lineTo(p.x, p.y + p.size * 1.4);
+                    ctx.lineTo(p.x - p.size, p.y);
+                    ctx.closePath();
+                } else {
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Victory Confetti
+            for (let i = 0; i < confetti.length; i++) {
+                const c = confetti[i];
+                c.y += c.vy;
+                c.x += c.vx;
+                c.rot += c.rotSpd;
+                if (c.y > H + 20) c.y = -20;
+
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.rotate(c.rot);
+                ctx.fillStyle = c.color;
+                ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+                ctx.restore();
+            }
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, W, H);
+            renderGalaxyBackground();
+            updateAndRenderAsteroids();
+            renderSpaceship();
+            updateAndRenderParticles();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
